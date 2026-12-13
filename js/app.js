@@ -6,6 +6,7 @@
 const state = {
   currentCategory: null,
   currentPattern: null,
+  currentRuleId: null,
   patterns: [],
   words: [],
   allWords: [],
@@ -172,26 +173,32 @@ function selectCategory(catId) {
     // 判斷是否是概念類規則（中文長文本 pattern）
     const isConceptChip = p.pattern.length > 4 || /[\u4e00-\u9fa5]/.test(p.pattern);
     return `
-        <button class="pattern-chip ${isConceptChip ? 'concept-chip' : ''} ${state.currentPattern === p.pattern ? 'active' : ''}" 
-                onclick="selectPattern('${escapeHtml(p.pattern)}')">
+        <button class="pattern-chip ${isConceptChip ? 'concept-chip' : ''}" 
+                data-rule-id="${escapeHtml(p.id)}"
+                onclick="selectPattern('${escapeHtml(p.pattern)}', '${escapeHtml(p.id)}')">
             <span class="p-text">${p.pattern}</span>
             <span class="p-ipa">${p.pronunciation}</span>
         </button>
     `;
   }).join('');
 
-  selectPattern(patterns[0].pattern);
+  selectPattern(patterns[0].pattern, patterns[0].id);
 }
 
-function selectPattern(pattern) {
+function selectPattern(pattern, ruleId) {
   state.currentPattern = pattern;
-  const pInfo = getPatternInfo(state.currentCategory, pattern);
+  const pInfo = getPatternInfo(state.currentCategory, pattern, ruleId);
+  state.currentRuleId = pInfo ? pInfo.id : (ruleId || null);
 
-  state.allWords = pInfo.words || [];
+  document.querySelectorAll('#pattern-list .pattern-chip').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-rule-id') === state.currentRuleId);
+  });
+
+  state.allWords = (pInfo && pInfo.words) ? pInfo.words : [];
   state.currentWordIndex = 0;
 
   if (AudioLoader && typeof AudioLoader.preloadBundle === 'function') {
-    AudioLoader.preloadBundle(state.currentCategory, pattern);
+    AudioLoader.preloadBundle(state.currentCategory, pattern, pInfo ? pInfo.pronunciation : '');
   }
 
   renderPracticeAction(pInfo);
@@ -213,7 +220,7 @@ function prevWord() {
 
 function renderPracticeAction(data) {
   const container = document.getElementById('practice-container');
-  const pInfo = data || getPatternInfo(state.currentCategory, state.currentPattern);
+  const pInfo = data || getPatternInfo(state.currentCategory, state.currentPattern, state.currentRuleId);
   if (!pInfo) return;
 
   const isConceptPattern = pInfo.pattern.length > 4 || /[\u4e00-\u9fa5]/.test(pInfo.pattern);
@@ -478,8 +485,14 @@ function escapeHtml(str) {
 window.app = {
   toggleTheme: toggleTheme,
   playPattern: () => {
-    const pInfo = getPatternInfo(state.currentCategory, state.currentPattern);
-    AudioLoader.playPattern(state.currentCategory, state.currentPattern, pInfo ? pInfo.pronunciation : '');
+    const pInfo = getPatternInfo(state.currentCategory, state.currentPattern, state.currentRuleId);
+    const firstWord = pInfo && pInfo.words && pInfo.words.length > 0 ? pInfo.words[0].word : '';
+    AudioLoader.playPattern(
+      state.currentCategory,
+      state.currentPattern,
+      pInfo ? pInfo.pronunciation : '',
+      firstWord
+    );
   },
   playWord: (word) => {
     AudioLoader.playWord(state.currentCategory, state.currentPattern, word);

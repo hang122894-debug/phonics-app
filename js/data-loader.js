@@ -71,9 +71,13 @@ function getPatternsByCategory(categoryId) {
     return phonicsData[categoryId] || [];
 }
 
-// 獲取某規則的詳細信息
-function getPatternInfo(categoryId, pattern) {
+// 獲取某規則的詳細信息（優先按 ruleId 精確匹配，解決同分類同字母多音規則如 y / th / oo 衝突）
+function getPatternInfo(categoryId, pattern, ruleId) {
     const patterns = phonicsData[categoryId] || [];
+    if (ruleId) {
+        const byId = patterns.find(p => p.id === ruleId);
+        if (byId) return byId;
+    }
     return patterns.find(p => p.pattern === pattern);
 }
 

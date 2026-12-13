@@ -1,10 +1,10 @@
-const CACHE_NAME = 'phonics-v2-cache-v17';
+const CACHE_NAME = 'phonics-v2-cache-v18';
 const AUDIO_CACHE_NAME = 'phonics-v2-audio-v1';
 const MAX_AUDIO_ENTRIES = 200;
 const MAX_AUDIO_BYTES = 30 * 1024 * 1024; // 30MB（移动端更保守，避免占满配额）
 
 
-const ASSET_VERSION = '20261214e';
+const ASSET_VERSION = '20261214f';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
@@ -119,8 +119,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 導航與資料檔案：網路優先（離線時回退快取）
-    if (event.request.mode === 'navigate' || (isSameOrigin && url.pathname.endsWith('/data/rules-master.json'))) {
+    // 導航與資料索引檔案：網路優先（離線時回退快取）
+    if (
+        event.request.mode === 'navigate' ||
+        (isSameOrigin && (url.pathname.endsWith('/data/rules-master.json') || url.pathname.endsWith('/bundles/index.json')))
+    ) {
         event.respondWith(
             (async () => {
                 try {
