@@ -19,8 +19,11 @@ const AudioLoader = (function () {
     // 當前正在加載的 bundle（避免重複請求）
     const loadingBundles = new Map();
 
-    // 當前正在播放的音頻（用於停止之前的播放）
-    let currentAudio = null;
+    // 當前正在播放的音頻（單一共享實例，確保 iOS / 手機瀏覽器在非同步載入後仍可播放）
+    let sharedAudio = null;
+    let audioUnlocked = false;
+    const blobUrlCache = new Map();
+    const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
     // 正在播放的請求ID（用於防止重複播放）
     let currentPlayId = 0;
@@ -37,14 +40,80 @@ const AudioLoader = (function () {
         bundleIndex: null
     };
 
+    function getSharedAudio() {
+        if (!sharedAudio) {
+            sharedAudio = new Audio();
+            sharedAudio.setAttribute('playsinline', '');
+        }
+        return sharedAudio;
+    }
+
+    /**
+     * 必須在使用者點擊事件的同步堆疊內呼叫，以解鎖 iOS Safari / 手機瀏覽器音頻播放權限
+     */
+    function unlockAudioSync() {
+        try {
+            if ('audioSession' in navigator && navigator.audioSession) {
+                navigator.audioSession.type = 'playback';
+            }
+        } catch (e) {}
+
+        if (audioUnlocked) return;
+        audioUnlocked = true;
+
+        try {
+            const audio = getSharedAudio();
+            audio.src = SILENT_WAV;
+            const p = audio.play();
+            if (p && typeof p.then === 'function') {
+                p.then(() => {
+                    if (audio.src === SILENT_WAV) {
+                        audio.pause();
+                        audio.currentTime = 0;
+                    }
+                }).catch(() => {
+                    audioUnlocked = false;
+                });
+            }
+        } catch (e) {
+            audioUnlocked = false;
+        }
+    }
+
+    function dataUriToBlobUrl(dataUri) {
+        if (!dataUri || !dataUri.startsWith('data:')) return dataUri;
+        if (blobUrlCache.has(dataUri)) return blobUrlCache.get(dataUri);
+
+        try {
+            const commaIdx = dataUri.indexOf(',');
+            if (commaIdx === -1) return dataUri;
+            const meta = dataUri.slice(5, commaIdx);
+            const base64 = dataUri.slice(commaIdx + 1);
+            let mime = meta.split(';')[0] || 'audio/mpeg';
+            if (mime === 'audio/mp3') mime = 'audio/mpeg';
+
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+            blobUrlCache.set(dataUri, blobUrl);
+            return blobUrl;
+        } catch (e) {
+            return dataUri;
+        }
+    }
+
     /**
      * 停止當前正在播放的音頻
      */
     function stopCurrent() {
-        if (currentAudio) {
-            currentAudio.pause();
-            currentAudio.currentTime = 0;
-            currentAudio = null;
+        if (sharedAudio) {
+            sharedAudio.pause();
+            try {
+                sharedAudio.currentTime = 0;
+            } catch (e) {}
         }
         // 同時取消瀏覽器 TTS
         if ('speechSynthesis' in window) {
@@ -229,19 +298,17 @@ const AudioLoader = (function () {
         }
 
         try {
-            // 先停止之前的音頻
             stopCurrent();
 
-            const audio = new Audio(bundle.audios[audioKey]);
-            currentAudio = audio; // 保存當前音頻實例
+            const audio = getSharedAudio();
+            audio.onended = null;
+            audio.onerror = null;
+            audio.src = dataUriToBlobUrl(bundle.audios[audioKey]);
 
-            audio.onended = () => {
-                if (currentAudio === audio) {
-                    currentAudio = null;
-                }
-            };
-
-            audio.play().catch(e => console.warn('播放失敗:', e));
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(e => console.warn('播放失敗:', e));
+            }
             return true;
         } catch (e) {
             console.warn('創建音頻失敗:', e);
@@ -254,37 +321,33 @@ const AudioLoader = (function () {
      */
     function playFromFile(audioPath, fallbackText) {
         return new Promise((resolve) => {
-            // 先停止之前的音頻
             stopCurrent();
 
-            const audio = new Audio(audioPath);
-            currentAudio = audio; // 保存當前音頻實例
-
-            audio.onended = () => {
-                if (currentAudio === audio) {
-                    currentAudio = null;
-                }
-                resolve(true);
+            const audio = getSharedAudio();
+            const finish = (ok) => {
+                audio.onended = null;
+                audio.onerror = null;
+                resolve(ok);
             };
+
+            audio.onended = () => finish(true);
             audio.onerror = () => {
-                if (currentAudio === audio) {
-                    currentAudio = null;
-                }
                 if (fallbackText) {
                     speakWithBrowser(fallbackText);
                 }
-                resolve(false);
+                finish(false);
             };
+            audio.src = audioPath;
 
-            audio.play().catch(() => {
-                if (currentAudio === audio) {
-                    currentAudio = null;
-                }
-                if (fallbackText) {
-                    speakWithBrowser(fallbackText);
-                }
-                resolve(false);
-            });
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => {
+                    if (fallbackText) {
+                        speakWithBrowser(fallbackText);
+                    }
+                    finish(false);
+                });
+            }
         });
     }
 
@@ -314,6 +377,7 @@ const AudioLoader = (function () {
      * 播放 pattern 發音
      */
     async function playPattern(category, pattern, pronunciation) {
+        unlockAudioSync();
         // 嘗試 bundle 模式（僅當 index 聲明可用時才加載，避免 404）
         await ensureBundlesChecked();
         const target = resolvePatternTarget(category, pattern, pronunciation);
@@ -337,6 +401,7 @@ const AudioLoader = (function () {
      * 播放規則講解
      */
     async function playRule(category, pattern) {
+        unlockAudioSync();
         // 嘗試 bundle 模式（僅當 index 聲明可用時才加載，避免 404）
         await ensureBundlesChecked();
         if (config.useBundles && category && pattern && isBundleAvailable(category, pattern)) {
@@ -355,6 +420,7 @@ const AudioLoader = (function () {
      * 播放學習技巧
      */
     async function playTip(category, pattern) {
+        unlockAudioSync();
         // 嘗試 bundle 模式（僅當 index 聲明可用時才加載，避免 404）
         await ensureBundlesChecked();
         if (config.useBundles && category && pattern && isBundleAvailable(category, pattern)) {
@@ -373,6 +439,7 @@ const AudioLoader = (function () {
      * 播放單詞發音
      */
     async function playWord(category, pattern, word) {
+        unlockAudioSync();
         const wordLower = word.toLowerCase();
 
         // 嘗試 bundle 模式（僅當 index 聲明可用時才加載，避免 404）
@@ -416,6 +483,7 @@ const AudioLoader = (function () {
      * 播放例句
      */
     async function playSentence(category, pattern, word, sentenceText) {
+        unlockAudioSync();
         const wordLower = (word || '').toLowerCase();
         const sentenceHash = sentenceText ? await getSentenceHash(sentenceText) : null;
 
@@ -454,6 +522,7 @@ const AudioLoader = (function () {
      * 播放拼讀音頻 (r-ai-n -> "r...ai...n...rain")
      */
     async function playSpelling(category, pattern, word) {
+        unlockAudioSync();
         const wordLower = (word || '').toLowerCase();
 
         // 嘗試 bundle 模式（僅當 index 聲明可用時才加載，避免 404）

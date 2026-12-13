@@ -1,10 +1,10 @@
-const CACHE_NAME = 'phonics-v2-cache-v15';
+const CACHE_NAME = 'phonics-v2-cache-v16';
 const AUDIO_CACHE_NAME = 'phonics-v2-audio-v1';
 const MAX_AUDIO_ENTRIES = 200;
 const MAX_AUDIO_BYTES = 30 * 1024 * 1024; // 30MB（移动端更保守，避免占满配额）
 
 
-const ASSET_VERSION = '20261214c';
+const ASSET_VERSION = '20261214d';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',

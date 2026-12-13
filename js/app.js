@@ -190,6 +190,10 @@ function selectPattern(pattern) {
   state.allWords = pInfo.words || [];
   state.currentWordIndex = 0;
 
+  if (AudioLoader && typeof AudioLoader.preloadBundle === 'function') {
+    AudioLoader.preloadBundle(state.currentCategory, pattern);
+  }
+
   renderPracticeAction(pInfo);
 }
 
