@@ -181,7 +181,7 @@ const AudioLoader = (function () {
 
     const V2_TO_BUNDLE_CATEGORIES = {
         '01_alphabet_consonants': ['letters'],
-        '02_vowels_short': ['short_vowels'],
+        '02_vowels_short': ['short_vowels', 'letters'],
         '03_consonant_digraphs': ['consonant_blends'],
         '04_consonant_blends': ['consonant_blends'],
         '06_vce_magic_e': ['long_vowels'],
@@ -355,12 +355,13 @@ const AudioLoader = (function () {
      * 瀏覽器 TTS 回退
      */
     function speakWithBrowser(text) {
-        if ('speechSynthesis' in window) {
+        if (!text || !('speechSynthesis' in window)) return;
+        try {
             speechSynthesis.cancel();
 
-            const utterance = new SpeechSynthesisUtterance(text);
+            const utterance = new SpeechSynthesisUtterance(String(text));
             utterance.lang = 'en-US';
-            utterance.rate = 0.8;
+            utterance.rate = 0.85;
 
             const voices = speechSynthesis.getVoices();
             const englishVoice = voices.find(v => v.lang.startsWith('en') && v.name.includes('Female'))
@@ -370,7 +371,25 @@ const AudioLoader = (function () {
             }
 
             speechSynthesis.speak(utterance);
+            if (speechSynthesis.paused) {
+                speechSynthesis.resume();
+            }
+        } catch (e) {
+            console.warn('TTS 朗讀失敗:', e);
         }
+    }
+
+    /**
+     * 統一後備播放：已啟用 bundles 時直接用瀏覽器朗讀（避免無謂 404 與 iOS 手勢過期），否則嘗試 audio/ 目錄
+     */
+    async function fallbackAudioOrTTS(audioPath, fallbackText) {
+        if (config.useBundles) {
+            if (fallbackText) {
+                speakWithBrowser(fallbackText);
+            }
+            return false;
+        }
+        return playFromFile(audioPath, fallbackText);
     }
 
     /**
@@ -388,10 +407,9 @@ const AudioLoader = (function () {
             }
         }
 
-        // 回退：直接從專門存寫真人錄音的文件夾加載
-        // 路徑: audio/patterns/at.mp3
+        // 回退：直接從專門存寫真人錄音的文件夾加載，或直接使用瀏覽器 TTS
         const fileName = pattern.replace('_', '-');
-        await playFromFile(
+        await fallbackAudioOrTTS(
             `${config.audioPath}/patterns/${fileName}.mp3`,
             pattern
         );
@@ -411,9 +429,8 @@ const AudioLoader = (function () {
             }
         }
 
-        // 回退：從音頻目錄加載
         const fileName = pattern.replace('_', '-');
-        await playFromFile(`${config.audioPath}/rules/${fileName}_rule.mp3`);
+        await fallbackAudioOrTTS(`${config.audioPath}/rules/${fileName}_rule.mp3`, pattern);
     }
 
     /**
@@ -430,9 +447,8 @@ const AudioLoader = (function () {
             }
         }
 
-        // 回退：從音頻目錄加載
         const fileName = pattern.replace('_', '-');
-        await playFromFile(`${config.audioPath}/rules/${fileName}_tip.mp3`);
+        await fallbackAudioOrTTS(`${config.audioPath}/rules/${fileName}_tip.mp3`, pattern);
     }
 
     /**
@@ -451,8 +467,7 @@ const AudioLoader = (function () {
             }
         }
 
-        // 回退：從音頻目錄加載
-        await playFromFile(
+        await fallbackAudioOrTTS(
             `${config.audioPath}/${wordLower}.mp3`,
             word
         );
@@ -499,6 +514,13 @@ const AudioLoader = (function () {
             }
         }
 
+        if (config.useBundles) {
+            if (sentenceText || word) {
+                speakWithBrowser(sentenceText || word);
+            }
+            return;
+        }
+
         // 回退：從音頻目錄加載
         if (sentenceHash) {
             const played = await playFromFile(`${config.audioPath}/sentences/${sentenceHash}.mp3`);
@@ -534,8 +556,7 @@ const AudioLoader = (function () {
             }
         }
 
-        // 回退：從拼讀音頻目錄加載
-        await playFromFile(
+        await fallbackAudioOrTTS(
             `${config.audioPath}/spelling/${wordLower}.mp3`,
             word
         );
@@ -582,6 +603,8 @@ const AudioLoader = (function () {
     ensureBundlesChecked();
 
     // 預加載語音列表
+    // 初始化時預先加載語音列表並檢查 bundles
+    ensureBundlesChecked();
     if ('speechSynthesis' in window) {
         speechSynthesis.getVoices();
         speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
