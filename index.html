@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Phonics | 自然拼讀學習工具 - 107條發音規則全掌握</title>
+
+    <!-- Meta Tags -->
+    <meta name="description" content="系統學習 107 條自然拼讀規則，掌握見詞能讀、聽音能寫的核心能力。支持拼讀分解、彩色高亮、語音朗讀。適合英語初學者和教學工作者。">
+    <meta name="keywords" content="Phonics, 自然拼讀, 英語學習, 發音規則, 拼讀練習, 英語教學, 見詞能讀, 聽音能寫">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Phonics | 自然拼讀學習工具 - 107條發音規則全掌握">
+    <meta property="og:description" content="系統學習 107 條自然拼讀規則，掌握見詞能讀、聽音能寫的核心能力。支持拼讀分解、彩色高亮、語音朗讀。">
+    <meta property="og:image" content="og-image.png">
+    <meta property="og:url" content="https://phonics-app.pages.dev/">
+    <meta property="og:site_name" content="Phonics Workshop">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="Phonics | 自然拼讀學習工具">
+    <meta property="twitter:description" content="系統學習 107 條自然拼讀規則，掌握見詞能讀、聽音能寫的核心能力">
+    <meta property="twitter:image" content="og-image.png">
+
+    <!-- Canonical URL -->
+    <link rel="canonical" href="https://phonics-app.pages.dev/">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Phonics Workshop",
+      "description": "系統學習 107 條自然拼讀規則，掌握見詞能讀、聽音能寫的核心能力",
+      "url": "https://phonics-app.pages.dev/",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "zh-CN",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "CNY"
+      },
+      "author": {
+        "@type": "Organization",
+        "name": "Phonics Workshop"
+      },
+      "educationalLevel": "beginner",
+      "teaches": "自然拼讀規則",
+      "learningResourceType": "interactive-tool"
+    }
+    </script>
+
+    <!-- AI Search Optimization -->
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+    <meta name="abstract" content="完整的自然拼讀學習系統，包含107條發音規則、交互式練習和詳細的教學指導">
+    <meta name="topic" content="自然拼讀, 英語教學, 發音規則, 拼讀練習">
+    <meta name="educational-level" content="beginner">
+    <meta name="content-type" content="educational-application">
+
+    <!-- Fonts: no external requests (CN-friendly) -->
+
+    <link rel="stylesheet" href="css/style.css?v=20261214c">
+
+    <!-- Favicon & PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+
+<body>
+    <!-- App Container -->
+    <div id="app">
+        <!-- Persistent Navigation Header -->
+        <header class="header">
+            <div class="container header-inner">
+                <a href="#/" class="logo">
+                    <span style="color: var(--accent)">●</span> Phonics
+                </a>
+                <nav class="nav">
+                    <a href="#/" class="nav-link active" data-page="home">首頁</a>
+                    <a href="#/learn" class="nav-link" data-page="learn">開始學習</a>
+                    <button onclick="app.toggleTheme()" class="btn-theme"
+                        style="background:none; border:none; cursor:pointer; font-size:0.85rem; margin-left:10px; color: var(--text-muted);">Dark</button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- Main Dynamic Content -->
+        <main id="main">
+            <!-- Initial Hero State (will be replaced by JS) -->
+            <section class="hero">
+                <div class="container">
+                    <h1>自然拼讀，從零開始</h1>
+                    <p>系統學習 100+ 發音規則，掌握「見詞能讀、聽音能寫」的核心能力。適合英語初學者和教學工作者。</p>
+                    <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem;">
+                        <a href="#/learn" class="btn btn-primary">開始學習</a>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- SEO Entry Point - Hidden in Corner -->
+        <a href="./library/index.html" class="seo-link-corner">📖 規則百科</a>
+
+        <!-- Global Toast/Notification Area (Optional) -->
+        <div id="toast-container"></div>
+    </div>
+
+    <!-- Core Scripts -->
+    <script src="js/data-loader.js?v=20261214c"></script>
+    <script src="js/audio-loader.js?v=20261214c"></script>
+    <script src="js/app.js?v=20261214c"></script>
+
+    <!-- Service Worker for Offline First -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(console.error);
+            });
+        }
+    </script>
+</body>
+
+</html>

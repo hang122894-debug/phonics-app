@@ -1,0 +1,34 @@
+{
+    "name": "phonics-app",
+    "version": "2.4.0",
+    "description": "Phonics - Natural Phonics Learning Tool",
+    "scripts": {
+        "start": "npx serve .",
+        "studio": "node scripts/studio-server.js",
+        "gen": "node scripts/generate-words.js",
+        "validate": "node scripts/validate-words.js",
+        "tts": "node scripts/generate-tts.js",
+        "merge": "node scripts/merge-words.js",
+        "seo": "node scripts/generate-seo.js",
+        "fix": "node scripts/fix-breakdown.js",
+        "clean": "node scripts/clean-data.js",
+        "test": "node scripts/test-all.js",
+        "deploy": "echo 'Push to main to deploy to Cloudflare Pages'"
+    },
+    "keywords": [
+        "phonics",
+        "english",
+        "learning",
+        "tts"
+    ],
+    "author": "cocojojo5213",
+    "license": "MIT",
+    "dependencies": {
+        "@google-cloud/text-to-speech": "^6.0.0",
+        "@google/genai": "^1.35.0",
+        "an-array-of-english-words": "^2.0.0",
+        "cors": "^2.8.5",
+        "dotenv": "^17.2.3",
+        "express": "^5.2.1"
+    }
+}
